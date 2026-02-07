@@ -1,0 +1,90 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: school-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: school_admin_2024
+      MONGO_INITDB_DATABASE: school_db
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+      - ./backend/mongo-init:/docker-entrypoint-initdb.d
+    networks:
+      - school-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: school-backend
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      MONGODB_URI: mongodb://admin:school_admin_2024@mongodb:27017/school_db?authSource=admin
+      JWT_SECRET: your-super-secret-jwt-key-change-in-production
+      JWT_EXPIRE: 24h
+      CORS_ORIGIN: http://localhost:3000,http://localhost:3001
+    depends_on:
+      - mongodb
+    networks:
+      - school-network
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+      - uploads:/app/uploads
+
+  parent-portal:
+    build:
+      context: ./parent-portal
+      dockerfile: Dockerfile
+    container_name: school-parent-portal
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:5000/api
+      NEXT_PUBLIC_APP_NAME: BrightMinds Primary School
+    depends_on:
+      - backend
+    networks:
+      - school-network
+    volumes:
+      - ./parent-portal:/app
+      - /app/node_modules
+      - /app/.next
+
+  admin-portal:
+    build:
+      context: ./admin-portal
+      dockerfile: Dockerfile
+    container_name: school-admin-portal
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:5000/api
+      NEXT_PUBLIC_APP_NAME: BrightMinds Admin Portal
+    depends_on:
+      - backend
+    networks:
+      - school-network
+    volumes:
+      - ./admin-portal:/app
+      - /app/node_modules
+      - /app/.next
+
+networks:
+  school-network:
+    driver: bridge
+
+volumes:
+  mongodb_data:
+  uploads:
